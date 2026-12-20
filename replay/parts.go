@@ -199,9 +199,11 @@ func claudePrompt(text, prompt string) bool {
 
 // commandBlock is the text block Claude Code sends in place of a prompt that
 // runs a slash command or a skill ("/name arguments"), or "" when the prompt
-// does not start with a slash. The name runs from the slash to the first
-// space, tab or line break, and the arguments are the rest, their outer
-// spaces cut; with none, their tag is left out. The command's own text, the
+// does not start with a slash. A space, tab or line break before the slash
+// runs no command: Claude Code sends that prompt as typed (2.1.352,
+// 2026-12-20). The name runs from the slash to the first space, tab or line
+// break, and the arguments are the rest, their outer spaces cut; with none,
+// their tag is left out. The command's own text, the
 // arguments filled in, follows in a block of its own. A prompt that names no
 // command it knows goes as it is. Read off Claude Code 2.1.352 on 2026-12-18
 // against a local listener, for a command of the project, one in a subfolder
@@ -210,7 +212,7 @@ func claudePrompt(text, prompt string) bool {
 // session's first. A built-in command such as /review sends only its own
 // text, with no block that names it, so it is not read as the prompt.
 func commandBlock(prompt string) string {
-	name, ok := strings.CutPrefix(strings.TrimSpace(prompt), "/")
+	name, ok := strings.CutPrefix(prompt, "/")
 	if !ok {
 		return ""
 	}

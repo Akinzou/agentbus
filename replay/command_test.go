@@ -51,7 +51,7 @@ func TestCommandBlockIsThePrompt(t *testing.T) {
 		want              bool
 	}{
 		{"with arguments", helloBlock, "/hello world", true},
-		{"spaces and a tab around the arguments", helloBlock, "  /hello\t  world  ", true},
+		{"spaces and a tab around the arguments", helloBlock, "/hello\t  world  ", true},
 		{"a line break after the name", helloBlock, "/hello\nworld", true},
 		{"arguments with markup, quotes and a line break", block("hello", "a <b> & \"c\" 'd'\nline two"), "/hello a <b> & \"c\" 'd'\nline two", true},
 		{"no arguments", plain, "/plain", true},
@@ -90,6 +90,34 @@ func TestSlashPromptThatIsNoCommand(t *testing.T) {
 		}
 		if req := (claude{}).parts(in, prompt); !req.prompted || !req.main || !req.fresh {
 			t.Errorf("%q: prompted %v, main %v, fresh %v; want all true", prompt, req.prompted, req.main, req.fresh)
+		}
+	}
+}
+
+// A space, tab or line break before the slash runs no command: Claude Code
+// 2.1.352 sends such a prompt as typed (" /hello world", 2026-12-20, passed
+// as the harness passes it). The request with the prompt as typed is the
+// turn's, and one with the block of /hello world, as a hook's `claude -p
+// "/hello world"` sends, is not.
+func TestSpaceBeforeTheSlashRunsNoCommand(t *testing.T) {
+	for _, prompt := range []string{" /hello world", "\t/hello world", "\n/hello world"} {
+		typed, ok := claude{}.split([]byte(t2First(prompt)))
+		if !ok {
+			t.Fatalf("%q: the request does not parse", prompt)
+		}
+		if req := (claude{}).parts(typed, prompt); !req.prompted || !req.main || !req.fresh {
+			t.Errorf("%q sent as typed: prompted %v, main %v, fresh %v; want all true", prompt, req.prompted, req.main, req.fresh)
+		}
+		cmd := commandRequest(helloBlock, helloText, `{"role":"system","content":"`+sys2+`"}`)
+		in, ok := claude{}.split([]byte(cmd))
+		if !ok {
+			t.Fatalf("%q: the command's request does not parse", prompt)
+		}
+		if req := (claude{}).parts(in, prompt); req.prompted || req.main || req.fresh {
+			t.Errorf("%q, the block of /hello world: prompted %v, main %v, fresh %v; want none", prompt, req.prompted, req.main, req.fresh)
+		}
+		if person := mustElements(t, field([]byte(cmd), "messages"))[0]; (claude{}).isPrompt(person, prompt) {
+			t.Errorf("%q: the block of /hello world is read as the prompt", prompt)
 		}
 	}
 }
